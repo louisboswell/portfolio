@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { sanityLoader } from "./Artwork";
 
 /** Pixels between neighbouring images, wherever they are on the cylinder. */
-const GAP = 16;
+const GAP = 11;
 /** How far round the cylinder the edge of the stage is, in radians. */
 const EDGE = (75 * Math.PI) / 180;
 /** Size of an image at the side of the cylinder, compared with one at the front. */
@@ -16,7 +16,7 @@ const SIDE_SCALE = 0.55;
 /** How far an image sinks between the front and the side, compared with its height. */
 const ARCH = 0.2;
 /** Idle speed, in pixels per second. */
-const DRIFT = 24;
+const DRIFT = 16;
 /** Seconds for a flick to lose most of its speed. */
 const FRICTION = 0.7;
 /** Seconds for the cylinder to turn most of the way to a chosen image. */
@@ -38,6 +38,8 @@ function useCylinder(favourites: Favourite[]) {
   /** How often the images repeat, so that the visible side is always full. */
   const [copies, setCopies] = useState(1);
   const [ready, setReady] = useState(false);
+  /** The image being hovered, focused or tapped. */
+  const [active, setActive] = useState<Favourite | null>(null);
 
   useEffect(() => {
     const element = stage.current;
@@ -57,6 +59,7 @@ function useCylinder(favourites: Favourite[]) {
     let velocity = 0;
     let target: number | null = null;
     let hovered: Element | null = null;
+    let openTile: HTMLElement | null = null;
     /** Whether the mouse is anywhere over the stage, including between images. */
     let pointed = false;
     let drag: { id: number; x: number; time: number; travel: number; moving: boolean } | null =
@@ -64,6 +67,11 @@ function useCylinder(favourites: Favourite[]) {
     let dragged = false;
     let frame = 0;
     let last = 0;
+
+    function activate(tile: Element | null) {
+      const index = tiles.indexOf(tile as HTMLElement);
+      setActive(index < 0 ? null : favourites[index % favourites.length]);
+    }
 
     function measure() {
       const { width, height } = element!.getBoundingClientRect();
@@ -203,24 +211,29 @@ function useCylinder(favourites: Favourite[]) {
       if (event.pointerType !== "mouse") return;
       pointed = true;
       hovered = (event.target as Element).closest("[data-tile]");
+      activate(hovered);
     }
 
     function onPointerLeave() {
       pointed = false;
-      hovered = null;
+      hovered = openTile;
+      activate(openTile);
     }
 
     function onFocus(event: FocusEvent) {
       const tile = (event.target as Element).closest("[data-tile]");
-      if (tile && (event.target as Element).matches(":focus-visible")) turnTo(tile);
+      if (tile && (event.target as Element).matches(":focus-visible")) {
+        turnTo(tile);
+        activate(tile);
+      }
     }
 
-    let openTile: HTMLElement | null = null;
     function setOpen(tile: HTMLElement | null) {
       openTile?.removeAttribute("data-open");
       tile?.setAttribute("data-open", "");
       openTile = tile;
       hovered = tile;
+      activate(tile);
     }
 
     function onClick(event: MouseEvent) {
@@ -253,6 +266,7 @@ function useCylinder(favourites: Favourite[]) {
     element.addEventListener("pointerleave", onPointerLeave, { signal });
     element.addEventListener("wheel", onWheel, { signal, passive: false });
     element.addEventListener("focusin", onFocus, { signal });
+    element.addEventListener("focusout", () => activate(hovered), { signal });
     element.addEventListener("click", onClick, { signal });
     element.addEventListener("dragstart", (event) => event.preventDefault(), { signal });
     document.addEventListener("pointerdown", onDocumentPointerDown, { signal, capture: true });
@@ -277,7 +291,7 @@ function useCylinder(favourites: Favourite[]) {
     };
   }, [favourites, copies]);
 
-  return { stage, copies, ready };
+  return { stage, copies, ready, active };
 }
 
 function Tile({ favourite, repeat }: { favourite: Favourite; repeat: boolean }) {
@@ -295,15 +309,15 @@ function Tile({ favourite, repeat }: { favourite: Favourite; repeat: boolean }) 
         src={image.url}
         alt=""
         fill
-        sizes="12rem"
+        sizes="8rem"
         draggable={false}
         className="object-cover transition-opacity duration-500 ease-out group-focus-within:opacity-20 group-hover:opacity-20 group-data-open:opacity-20"
       />
-      <span className="absolute inset-0 flex flex-col gap-1 p-3 text-xs leading-snug text-white opacity-0 transition-opacity duration-500 ease-out group-focus-within:opacity-100 group-hover:opacity-100 group-data-open:opacity-100">
+      <span className="absolute inset-0 flex flex-col gap-1 p-2 text-[0.6875rem] leading-snug text-white opacity-0 transition-opacity duration-500 ease-out group-focus-within:opacity-100 group-hover:opacity-100 group-data-open:opacity-100">
         <span className="font-medium">{title}</span>
-        {comment && <span className="line-clamp-6 whitespace-pre-line">{comment}</span>}
+        {comment && <span className="sr-only">{comment}</span>}
         {link && (
-          <span className="mt-auto underline underline-offset-4">
+          <span className="mt-auto underline underline-offset-2">
             {linkLabel({ link, comment })}
           </span>
         )}
@@ -315,7 +329,7 @@ function Tile({ favourite, repeat }: { favourite: Favourite; repeat: boolean }) 
     <li
       data-tile
       aria-hidden={repeat || undefined}
-      className="group invisible absolute top-10 bottom-10 left-1/2 will-change-transform"
+      className="group invisible absolute top-5 bottom-5 left-1/2 will-change-transform"
     >
       {link ? (
         <a
@@ -334,29 +348,50 @@ function Tile({ favourite, repeat }: { favourite: Favourite; repeat: boolean }) 
   );
 }
 
-/** Images on the outside of a cylinder, which can be flicked, dragged or scrolled round. */
-export function Carousel({ favourites }: { favourites: Favourite[] }) {
-  const { stage, copies, ready } = useCylinder(favourites);
+/** The comment on an image, shown under the carousel because the images are small. */
+function Caption({ active }: { active: Favourite | null }) {
+  // Keeps the last comment in place while it fades out.
+  const [comment, setComment] = useState<string | null>(null);
+  if (active?.comment && active.comment !== comment) setComment(active.comment);
 
   return (
-    <section
-      aria-label="Things I like"
-      ref={stage}
+    <p
+      aria-hidden
       className={cn(
-        "relative mx-auto h-72 w-full max-w-6xl touch-pan-y overflow-hidden py-10 select-none sm:h-76",
-        "cursor-grab data-dragging:cursor-grabbing",
-        "[mask-image:linear-gradient(to_right,transparent,black_28%,black_72%,transparent)]",
-        "transition-opacity duration-1000",
-        !ready && "opacity-0",
+        "mx-auto h-10 max-w-md px-5 text-center text-sm leading-5 text-balance transition-opacity duration-500 ease-out",
+        !active?.comment && "opacity-0",
       )}
     >
-      <ul>
-        {Array.from({ length: copies }, (_, copy) =>
-          favourites.map((favourite) => (
-            <Tile key={`${copy}-${favourite.id}`} favourite={favourite} repeat={copy > 0} />
-          )),
+      {comment}
+    </p>
+  );
+}
+
+/** Images on the outside of a cylinder, which can be flicked, dragged or scrolled round. */
+export function Carousel({ favourites }: { favourites: Favourite[] }) {
+  const { stage, copies, ready, active } = useCylinder(favourites);
+
+  return (
+    <section aria-label="Things I like">
+      <div
+        ref={stage}
+        className={cn(
+          "relative mx-auto h-45 w-full max-w-3xl touch-pan-y overflow-hidden py-5 select-none sm:h-48",
+          "cursor-grab data-dragging:cursor-grabbing",
+          "[mask-image:linear-gradient(to_right,transparent,black_28%,black_72%,transparent)]",
+          "transition-opacity duration-1000",
+          !ready && "opacity-0",
         )}
-      </ul>
+      >
+        <ul>
+          {Array.from({ length: copies }, (_, copy) =>
+            favourites.map((favourite) => (
+              <Tile key={`${copy}-${favourite.id}`} favourite={favourite} repeat={copy > 0} />
+            )),
+          )}
+        </ul>
+      </div>
+      <Caption active={active} />
     </section>
   );
 }
