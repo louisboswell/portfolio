@@ -5,8 +5,8 @@
 
 :root {
   --radius: 0.75rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.141 0.005 285.823);
+  --background: #fff;
+  --foreground: #000;
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.141 0.005 285.823);
   --popover: oklch(1 0 0);
@@ -15,14 +15,14 @@
   --primary-foreground: oklch(0.985 0 0);
   --secondary: oklch(0.967 0.001 286.375);
   --secondary-foreground: oklch(0.21 0.006 285.885);
-  --muted: oklch(0.967 0.001 286.375);
-  --muted-foreground: oklch(0.552 0.016 285.938);
+  --muted: #f3f3f3;
+  --muted-foreground: #666;
   --accent: oklch(0.967 0.001 286.375);
   --accent-foreground: oklch(0.21 0.006 285.885);
   --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.92 0.004 286.32);
+  --border: #ddd;
   --input: oklch(0.92 0.004 286.32);
-  --ring: oklch(0.705 0.015 286.067);
+  --ring: #767676;
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
   --chart-3: oklch(0.398 0.07 227.392);
@@ -39,8 +39,8 @@
 }
 
 .dark {
-  --background: oklch(0.141 0.005 285.823);
-  --foreground: oklch(0.985 0 0);
+  --background: #000;
+  --foreground: #fff;
   --card: oklch(0.21 0.006 285.885);
   --card-foreground: oklch(0.985 0 0);
   --popover: oklch(0.21 0.006 285.885);
@@ -49,14 +49,14 @@
   --primary-foreground: oklch(0.21 0.006 285.885);
   --secondary: oklch(0.274 0.006 286.033);
   --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.274 0.006 286.033);
-  --muted-foreground: oklch(0.705 0.015 286.067);
+  --muted: #1c1c1c;
+  --muted-foreground: #a0a0a0;
   --accent: oklch(0.274 0.006 286.033);
   --accent-foreground: oklch(0.985 0 0);
   --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
+  --border: #333;
   --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.552 0.016 285.938);
+  --ring: #8c8c8c;
   --chart-1: oklch(0.488 0.243 264.376);
   --chart-2: oklch(0.696 0.17 162.48);
   --chart-3: oklch(0.769 0.188 70.08);
@@ -113,17 +113,108 @@
   --radius-xl: calc(var(--radius) + 4px);
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
-}
-
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
+  html {
+    /* Stops the page bouncing past its top and bottom edges. */
+    overscroll-behavior: none;
+    scrollbar-gutter: stable;
+  }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background font-sans text-foreground;
+  }
+  [id] {
+    scroll-margin-top: 8rem;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+  }
+}
+
+/* Text written in Markdown in Sanity. */
+@layer components {
+  .prose {
+    @apply text-[1.0625rem] leading-[1.7];
+
+    > * + * {
+      margin-top: 1.25em;
+    }
+    h2 {
+      @apply text-2xl leading-tight font-medium tracking-tight;
+    }
+    h3 {
+      @apply text-xl leading-tight font-medium tracking-tight;
+    }
+    h4,
+    h5,
+    h6 {
+      @apply font-medium;
+    }
+    > * + h2 {
+      margin-top: 2.5em;
+    }
+    > * + h3 {
+      margin-top: 2em;
+    }
+    > h2 + *,
+    > h3 + * {
+      margin-top: 0.9em;
+    }
+    a {
+      @apply underline underline-offset-4 hover:text-muted-foreground;
+    }
+    ul {
+      @apply list-disc pl-5;
+    }
+    ol {
+      @apply list-decimal pl-5;
+    }
+    li + li {
+      margin-top: 0.4em;
+    }
+    .contains-task-list {
+      @apply list-none pl-0;
+    }
+    blockquote {
+      @apply border-l-2 border-foreground pl-5;
+    }
+    blockquote > * + * {
+      margin-top: 1em;
+    }
+    hr {
+      margin-block: 3em;
+    }
+    code {
+      @apply rounded-sm bg-muted px-1 py-0.5 font-mono text-[0.875em];
+    }
+    pre {
+      @apply overflow-x-auto bg-muted p-5 text-sm leading-relaxed;
+    }
+    pre code {
+      @apply bg-transparent p-0 text-[1em];
+    }
+    table {
+      @apply w-full text-left text-base;
+    }
+    th,
+    td {
+      @apply border-b py-2 pr-6 align-top;
+    }
+    th {
+      @apply font-medium;
+    }
+    .figure {
+      @apply my-10 block;
+    }
+    .figure img {
+      @apply w-full;
+    }
+    .caption {
+      @apply mt-3 block text-sm text-muted-foreground;
+    }
   }
 }

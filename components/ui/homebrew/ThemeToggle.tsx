@@ -1,23 +1,19 @@
-import { Moon, Sun } from 'lucide-react';
-import {useTheme} from 'next-themes';
-import { Button } from '../button';
+import { Moon, Sun } from "lucide-react";
+import { useTheme } from "next-themes";
 
 export default function ModeToggle() {
-    const { theme, setTheme } = useTheme();
+  const { resolvedTheme, setTheme } = useTheme();
 
-    function toggleTheme () {
-        if (theme === 'dark') {
-            setTheme('light');
-        } else {
-            setTheme('dark');
-        }
-    }
-
-    return (
-        <>
-            <Button onClick={toggleTheme} variant="link" className='p-0 text-xs text-gray-400 cursor-pointer'>
-                {theme === 'dark' ? <Sun/> : <Moon/>}
-            </Button>
-        </>
-    );
+  // CSS picks the icon, so the server and browser render the same markup.
+  return (
+    <button
+      type="button"
+      aria-label="Switch between light and dark"
+      onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
+      className="cursor-pointer p-1"
+    >
+      <Moon className="size-4 dark:hidden" />
+      <Sun className="hidden size-4 dark:block" />
+    </button>
+  );
 }
