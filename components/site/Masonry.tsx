@@ -27,7 +27,7 @@ function FavouriteTile({ tile }: { tile: Favourite }) {
   const shared = {
     "data-open": open || undefined,
     className:
-      "group relative block size-full cursor-pointer overflow-hidden bg-black text-left outline-offset-2",
+      "group relative block size-full cursor-pointer overflow-hidden bg-black ring-1 ring-black/10 dark:ring-white/15 text-left outline-offset-2",
     onPointerDown: (event: React.PointerEvent) => {
       pointer.current = event.pointerType;
     },
@@ -63,7 +63,11 @@ function FavouriteTile({ tile }: { tile: Favourite }) {
       >
         <span className="font-medium">{title}</span>
         {comment && <span className="min-h-0 overflow-hidden whitespace-pre-line">{comment}</span>}
-        {link && <span className="mt-auto underline underline-offset-4">{linkLabel(link)}</span>}
+        {link && (
+          <span className="mt-auto underline underline-offset-4">
+            {linkLabel({ link, comment })}
+          </span>
+        )}
       </span>
     </>
   );

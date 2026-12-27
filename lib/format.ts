@@ -9,9 +9,15 @@ export function formatDate(date: string) {
   return formatter.format(new Date(date));
 }
 
-const REVIEW_SITES = ["letterboxd.com", "goodreads.com"];
+const REVIEW_SITES: Record<string, string> = {
+  "boxd.it": "Letterboxd",
+  "letterboxd.com": "Letterboxd",
+  "goodreads.com": "Goodreads",
+};
 
-export function linkLabel(link: string) {
+export function linkLabel({ link, comment }: { link: string; comment: string | null }) {
   const host = new URL(link).hostname.replace(/^www\./, "");
-  return REVIEW_SITES.includes(host) ? "Go to review" : host;
+  const site = REVIEW_SITES[host];
+  if (!site) return host;
+  return comment ? "Go to review" : `View on ${site}`;
 }

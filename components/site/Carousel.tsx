@@ -7,12 +7,16 @@ import { cn } from "@/lib/utils";
 
 import { sanityLoader } from "./Artwork";
 
-const GAP = 14;
-/** Distance from the viewer to the front of the cylinder, in pixels. */
-const PERSPECTIVE = 1100;
-const MIN_RADIUS = 300;
+/** Pixels between neighbouring images, wherever they are on the cylinder. */
+const GAP = 16;
+/** How far round the cylinder the edge of the stage is, in radians. */
+const EDGE = (75 * Math.PI) / 180;
+/** Size of an image at the side of the cylinder, compared with one at the front. */
+const SIDE_SCALE = 0.55;
+/** How far an image sinks between the front and the side, compared with its height. */
+const ARCH = 0.2;
 /** Idle speed, in pixels per second. */
-const DRIFT = 16;
+const DRIFT = 24;
 /** Seconds for a flick to lose most of its speed. */
 const FRICTION = 0.7;
 /** Seconds for the cylinder to turn most of the way to a chosen image. */
@@ -42,12 +46,19 @@ function useCylinder(favourites: Favourite[]) {
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
 
     let radius = 0;
+    let halfWidth = 0;
+    let tileHeight = 0;
+    /** The share of the cylinder covered by images instead of gaps. */
+    let coverage = 1;
     let length = 0;
     let centres: number[] = [];
+    let widths: number[] = [];
     let position = 0;
     let velocity = 0;
     let target: number | null = null;
     let hovered: Element | null = null;
+    /** Whether the mouse is anywhere over the stage, including between images. */
+    let pointed = false;
     let drag: { id: number; x: number; time: number; travel: number; moving: boolean } | null =
       null;
     let dragged = false;
@@ -58,15 +69,17 @@ function useCylinder(favourites: Favourite[]) {
       const { width, height } = element!.getBoundingClientRect();
       // The stage has padding above and below, to leave room for an enlarged image.
       const style = getComputedStyle(element!);
-      const tileHeight = height - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+      tileHeight = height - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
       const previousLength = length;
 
-      radius = Math.max(width / 2, MIN_RADIUS);
+      halfWidth = width / 2;
       length = 0;
+      widths = [];
       centres = tiles.map((tile, i) => {
         const { image } = favourites[i % favourites.length];
         const tileWidth = (tileHeight * image.width) / image.height;
         tile.style.width = `${tileWidth}px`;
+        widths.push(tileWidth);
         const centre = length + tileWidth / 2;
         length += tileWidth + GAP;
         return centre;
@@ -74,22 +87,38 @@ function useCylinder(favourites: Favourite[]) {
       if (previousLength) position *= length / previousLength;
       else position = centres[0];
 
+      coverage = 1 - (tiles.length * GAP) / length;
+      // project() is proportional to the radius, so this puts EDGE at the edge of the stage.
+      radius = 1;
+      radius = halfWidth / project(EDGE);
+
       const oneCopy = length / (tiles.length / favourites.length);
-      const widest = Math.max(...tiles.map((tile) => parseFloat(tile.style.width)));
-      setCopies(Math.ceil((Math.PI * radius + widest) / oneCopy));
+      const widest = Math.max(...widths);
+      setCopies(Math.ceil((2 * radius * EDGE + 4 * widest) / oneCopy));
       draw();
+    }
+
+    /**
+     * Where a distance around the cylinder appears on the stage. Images shrink towards
+     * the sides but the gaps between them do not, so that they stay evenly spaced.
+     */
+    function project(distance: number) {
+      const shrunk =
+        SIDE_SCALE * distance + (1 - SIDE_SCALE) * radius * Math.sin(distance / radius);
+      return coverage * shrunk + (1 - coverage) * distance;
     }
 
     function draw() {
       tiles.forEach((tile, i) => {
-        const angle = wrap(centres[i] - position, length) / radius;
-        const depth = Math.cos(angle);
-        const visible = Math.abs(angle) < Math.PI / 2;
+        const distance = wrap(centres[i] - position, length);
+        const x = project(distance);
+        const visible = Math.abs(x) < halfWidth + widths[i] / 2;
         tile.style.visibility = visible ? "visible" : "hidden";
         if (!visible) return;
-        const scale = PERSPECTIVE / (PERSPECTIVE + radius * (1 - depth));
-        const x = radius * Math.sin(angle) * scale;
-        tile.style.transform = `translateX(calc(${x}px - 50%)) scale(${scale}) perspective(${PERSPECTIVE}px) rotateY(${angle}rad)`;
+        const depth = Math.cos(distance / radius);
+        const scale = SIDE_SCALE + (1 - SIDE_SCALE) * depth;
+        const y = ARCH * tileHeight * (1 - depth);
+        tile.style.transform = `translate(calc(${x}px - 50%), ${y}px) scale(${scale})`;
         tile.style.zIndex = String(Math.round(depth * 100) + (tile === hovered ? 200 : 0));
       });
     }
@@ -104,8 +133,9 @@ function useCylinder(favourites: Favourite[]) {
         position += distance * (1 - Math.exp(-seconds / TURN));
         if (Math.abs(distance) < 0.5) target = null;
       } else if (!drag?.moving) {
-        const resting = hovered || calm.matches || element!.contains(document.activeElement);
-// Stop promptly for a pointer, but let a flick run on underneath it.
+        const resting =
+          pointed || hovered || calm.matches || element!.contains(document.activeElement);
+        // Stop promptly for a pointer, but let a flick run on underneath it.
         const settle = resting && Math.abs(velocity) < DRIFT * 2 ? TURN : FRICTION;
         velocity += ((resting ? 0 : DRIFT) - velocity) * (1 - Math.exp(-seconds / settle));
         position += velocity * seconds;
@@ -171,10 +201,12 @@ function useCylinder(favourites: Favourite[]) {
 
     function onPointerOver(event: PointerEvent) {
       if (event.pointerType !== "mouse") return;
+      pointed = true;
       hovered = (event.target as Element).closest("[data-tile]");
     }
 
     function onPointerLeave() {
+      pointed = false;
       hovered = null;
     }
 
@@ -252,7 +284,7 @@ function Tile({ favourite, repeat }: { favourite: Favourite; repeat: boolean }) 
   const { title, image, comment, link } = favourite;
 
   const className = cn(
-    "relative block size-full cursor-[inherit] overflow-hidden bg-black text-left outline-offset-2",
+    "relative block size-full cursor-[inherit] overflow-hidden bg-black ring-1 ring-black/10 dark:ring-white/15 text-left outline-offset-2",
     "transition-transform duration-500 ease-out",
     "group-hover:scale-115 group-focus-within:scale-115 group-data-open:scale-115",
   );
@@ -263,14 +295,18 @@ function Tile({ favourite, repeat }: { favourite: Favourite; repeat: boolean }) 
         src={image.url}
         alt=""
         fill
-        sizes="20rem"
+        sizes="12rem"
         draggable={false}
         className="object-cover transition-opacity duration-500 ease-out group-focus-within:opacity-20 group-hover:opacity-20 group-data-open:opacity-20"
       />
       <span className="absolute inset-0 flex flex-col gap-1 p-3 text-xs leading-snug text-white opacity-0 transition-opacity duration-500 ease-out group-focus-within:opacity-100 group-hover:opacity-100 group-data-open:opacity-100">
         <span className="font-medium">{title}</span>
         {comment && <span className="line-clamp-6 whitespace-pre-line">{comment}</span>}
-        {link && <span className="mt-auto underline underline-offset-4">{linkLabel(link)}</span>}
+        {link && (
+          <span className="mt-auto underline underline-offset-4">
+            {linkLabel({ link, comment })}
+          </span>
+        )}
       </span>
     </>
   );
@@ -307,10 +343,9 @@ export function Carousel({ favourites }: { favourites: Favourite[] }) {
       aria-label="Things I like"
       ref={stage}
       className={cn(
-        "relative mx-auto h-64 w-full max-w-4xl touch-pan-y overflow-hidden py-10 select-none sm:h-76",
+        "relative mx-auto h-72 w-full max-w-6xl touch-pan-y overflow-hidden py-10 select-none sm:h-76",
         "cursor-grab data-dragging:cursor-grabbing",
-        "[mask-image:linear-gradient(to_right,transparent,black_22%,black_78%,transparent)]",
-        "sm:[mask-image:linear-gradient(to_right,transparent_15%,black_38%,black_62%,transparent_85%)]",
+        "[mask-image:linear-gradient(to_right,transparent,black_28%,black_72%,transparent)]",
         "transition-opacity duration-1000",
         !ready && "opacity-0",
       )}
