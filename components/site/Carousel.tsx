@@ -56,10 +56,14 @@ function useCylinder(favourites: Favourite[]) {
     let position = 0;
     let velocity = 0;
     let target: number | null = null;
-    let hovered: Element | null = null;
-    let openTile: HTMLElement | null = null;
-    /** Whether the mouse is anywhere over the stage, including between images. */
-    let pointed = false;
+    /** The one image showing its details, whether hovered, tapped or focused by keyboard. */
+    let active: HTMLElement | null = null;
+    /** Where the mouse is over the stage, or null when it is elsewhere. */
+    let mouse: { x: number; y: number } | null = null;
+    /** Where the mouse was when it stopped counting, until it really moves again. */
+    let parked: { x: number; y: number } | null = null;
+    /** The position of the cylinder when the image under the mouse was last looked up. */
+    let lookedUpAt: number | null = null;
     let drag: { id: number; x: number; time: number; travel: number; moving: boolean } | null =
       null;
     let dragged = false;
@@ -120,7 +124,7 @@ function useCylinder(favourites: Favourite[]) {
         const scale = SIDE_SCALE + (1 - SIDE_SCALE) * depth;
         const y = ARCH * tileHeight * (1 - depth);
         tile.style.transform = `translate(calc(${x}px - 50%), ${y}px) scale(${scale})`;
-        tile.style.zIndex = String(Math.round(depth * 100) + (tile === hovered ? 200 : 0));
+        tile.style.zIndex = String(Math.round(depth * 100) + (tile === active ? 200 : 0));
       });
     }
 
@@ -134,8 +138,7 @@ function useCylinder(favourites: Favourite[]) {
         position += distance * (1 - Math.exp(-seconds / TURN));
         if (Math.abs(distance) < 0.5) target = null;
       } else if (!drag?.moving) {
-        const resting =
-          pointed || hovered || calm.matches || element!.contains(document.activeElement);
+        const resting = mouse || active || calm.matches;
         // Stop promptly for a pointer, but let a flick run on underneath it.
         const settle = resting && Math.abs(velocity) < DRIFT * 2 ? TURN : FRICTION;
         velocity += ((resting ? 0 : DRIFT) - velocity) * (1 - Math.exp(-seconds / settle));
@@ -143,7 +146,35 @@ function useCylinder(favourites: Favourite[]) {
       }
       position = ((position % length) + length) % length;
       draw();
+      // Images can move under a still mouse, so look again whenever the cylinder has turned.
+      if (mouse && !drag?.moving && position !== lookedUpAt && Math.abs(velocity) < DRIFT * 2) {
+        lookedUpAt = position;
+        activate(tileOf(document.elementFromPoint(mouse.x, mouse.y)));
+      }
       frame = requestAnimationFrame(tick);
+    }
+
+    function tileOf(target: EventTarget | null) {
+      const tile = (target as Element | null)?.closest<HTMLElement>("[data-tile]");
+      return tile && element!.contains(tile) ? tile : null;
+    }
+
+    function activate(tile: HTMLElement | null) {
+      if (tile === active) return;
+      active?.removeAttribute("data-active");
+      tile?.setAttribute("data-active", "");
+      active = tile;
+    }
+
+    function endDrag() {
+      drag = null;
+      delete element!.dataset.dragging;
+    }
+
+    /** Browsers can repeat the last mouse position by themselves, which should not count. */
+    function parkMouse() {
+      parked = mouse ?? parked;
+      mouse = null;
     }
 
     function turnTo(tile: Element) {
@@ -167,6 +198,12 @@ function useCylinder(favourites: Favourite[]) {
 
     function onPointerMove(event: PointerEvent) {
       if (!drag || event.pointerId !== drag.id) return;
+      if (!event.buttons) {
+        // The button was let go outside the window.
+        velocity = 0;
+        endDrag();
+        return;
+      }
       const moved = event.clientX - drag.x;
       const seconds = Math.max(event.timeStamp - drag.time, 1) / 1000;
       drag.x = event.clientX;
@@ -175,6 +212,7 @@ function useCylinder(favourites: Favourite[]) {
       if (!drag.moving && Math.abs(drag.travel) > DRAG_THRESHOLD) {
         drag.moving = true;
         dragged = true;
+        activate(null);
         element!.setPointerCapture(event.pointerId);
         element!.dataset.dragging = "";
       }
@@ -187,8 +225,7 @@ function useCylinder(favourites: Favourite[]) {
       if (!drag || event.pointerId !== drag.id) return;
       // Holding still before letting go should not send it spinning.
       if (event.timeStamp - drag.time > 80) velocity = 0;
-      drag = null;
-      delete element!.dataset.dragging;
+      endDrag();
     }
 
     function onWheel(event: WheelEvent) {
@@ -200,41 +237,51 @@ function useCylinder(favourites: Favourite[]) {
       position += event.deltaX;
     }
 
-    function onPointerOver(event: PointerEvent) {
+    function onMouse(event: PointerEvent) {
       if (event.pointerType !== "mouse") return;
-      pointed = true;
-      hovered = (event.target as Element).closest("[data-tile]");
+      const { clientX: x, clientY: y } = event;
+      if (parked?.x === x && parked.y === y) return;
+      parked = null;
+      mouse = { x, y };
+      lookedUpAt = null;
     }
 
-    function onPointerLeave() {
-      pointed = false;
-      hovered = null;
+    function onPointerLeave(event: PointerEvent) {
+      if (event.pointerType !== "mouse") return;
+      mouse = null;
+      activate(null);
     }
 
-    function onFocus(event: FocusEvent) {
-      const tile = (event.target as Element).closest("[data-tile]");
-      if (tile && (event.target as Element).matches(":focus-visible")) {
-        turnTo(tile);
-      }
+    function onFocusIn(event: FocusEvent) {
+      const tile = tileOf(event.target);
+      // Clicking also focuses, but only the keyboard should turn the cylinder.
+      if (!tile || !(event.target as Element).matches(":focus-visible")) return;
+      parkMouse();
+      activate(tile);
+      turnTo(tile);
     }
 
-    function setOpen(tile: HTMLElement | null) {
-      openTile?.removeAttribute("data-open");
-      tile?.setAttribute("data-open", "");
-      openTile = tile;
-      hovered = tile;
+    function onFocusOut() {
+      if (!mouse) activate(null);
+    }
+
+    /** Opening a link or switching window must not leave an image active. */
+    function onWindowBlur() {
+      parkMouse();
+      endDrag();
+      activate(null);
     }
 
     function onClick(event: MouseEvent) {
-      const tile = (event.target as Element).closest<HTMLElement>("[data-tile]");
       if (dragged) {
         event.preventDefault();
         return;
       }
-      // Touch screens have no hover: the first tap shows the comment, the second follows it.
-      if (tile && pointerType === "touch" && tile !== openTile) {
+      const tile = tileOf(event.target);
+      // Touch screens have no hover: the first tap shows the details, the second follows the link.
+      if (tile && pointerType === "touch" && tile !== active) {
         event.preventDefault();
-        setOpen(tile);
+        activate(tile);
         turnTo(tile);
       }
     }
@@ -242,19 +289,23 @@ function useCylinder(favourites: Favourite[]) {
     let pointerType = "";
     function onDocumentPointerDown(event: PointerEvent) {
       pointerType = event.pointerType;
-      if (openTile && !openTile.contains(event.target as Node)) setOpen(null);
+      if (active && !active.contains(event.target as Node)) activate(null);
     }
 
     const events = new AbortController();
     const { signal } = events;
     element.addEventListener("pointerdown", onPointerDown, { signal });
     element.addEventListener("pointermove", onPointerMove, { signal });
-    element.addEventListener("pointerup", onPointerEnd, { signal });
-    element.addEventListener("pointercancel", onPointerEnd, { signal });
-    element.addEventListener("pointerover", onPointerOver, { signal });
+    element.addEventListener("pointermove", onMouse, { signal });
+    element.addEventListener("pointerover", onMouse, { signal });
+    // Listened for everywhere, because the pointer may have left the stage by then.
+    document.addEventListener("pointerup", onPointerEnd, { signal });
+    document.addEventListener("pointercancel", onPointerEnd, { signal });
     element.addEventListener("pointerleave", onPointerLeave, { signal });
     element.addEventListener("wheel", onWheel, { signal, passive: false });
-    element.addEventListener("focusin", onFocus, { signal });
+    element.addEventListener("focusin", onFocusIn, { signal });
+    element.addEventListener("focusout", onFocusOut, { signal });
+    window.addEventListener("blur", onWindowBlur, { signal });
     element.addEventListener("click", onClick, { signal });
     element.addEventListener("dragstart", (event) => event.preventDefault(), { signal });
     document.addEventListener("pointerdown", onDocumentPointerDown, { signal, capture: true });
@@ -288,7 +339,7 @@ function Tile({ favourite, repeat }: { favourite: Favourite; repeat: boolean }) 
   const className = cn(
     "relative block size-full cursor-[inherit] overflow-hidden bg-black ring-1 ring-black/10 dark:ring-white/15 text-left outline-offset-2",
     "transition-transform duration-500 ease-out",
-    "group-hover:scale-115 group-focus-within:scale-115 group-data-open:scale-115",
+    "group-data-active:scale-115",
   );
   const content = (
     <>
@@ -299,9 +350,9 @@ function Tile({ favourite, repeat }: { favourite: Favourite; repeat: boolean }) 
         fill
         sizes="8rem"
         draggable={false}
-        className="object-cover transition-opacity duration-500 ease-out group-focus-within:opacity-20 group-hover:opacity-20 group-data-open:opacity-20"
+        className="object-cover transition-opacity duration-500 ease-out group-data-active:opacity-20"
       />
-      <span className="absolute inset-0 flex flex-col gap-1 p-2 text-[0.6875rem] leading-snug text-white opacity-0 transition-opacity duration-500 ease-out group-focus-within:opacity-100 group-hover:opacity-100 group-data-open:opacity-100">
+      <span className="absolute inset-0 flex flex-col gap-1 p-2 text-[0.6875rem] leading-snug text-white opacity-0 transition-opacity duration-500 ease-out group-data-active:opacity-100">
         <span className="font-medium">{title}</span>
         {link && <span className="mt-auto underline underline-offset-2">{linkLabel(link)}</span>}
       </span>
