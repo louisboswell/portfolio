@@ -38,8 +38,6 @@ function useCylinder(favourites: Favourite[]) {
   /** How often the images repeat, so that the visible side is always full. */
   const [copies, setCopies] = useState(1);
   const [ready, setReady] = useState(false);
-  /** The image being hovered, focused or tapped. */
-  const [active, setActive] = useState<Favourite | null>(null);
 
   useEffect(() => {
     const element = stage.current;
@@ -67,11 +65,6 @@ function useCylinder(favourites: Favourite[]) {
     let dragged = false;
     let frame = 0;
     let last = 0;
-
-    function activate(tile: Element | null) {
-      const index = tiles.indexOf(tile as HTMLElement);
-      setActive(index < 0 ? null : favourites[index % favourites.length]);
-    }
 
     function measure() {
       const { width, height } = element!.getBoundingClientRect();
@@ -211,20 +204,17 @@ function useCylinder(favourites: Favourite[]) {
       if (event.pointerType !== "mouse") return;
       pointed = true;
       hovered = (event.target as Element).closest("[data-tile]");
-      activate(hovered);
     }
 
     function onPointerLeave() {
       pointed = false;
-      hovered = openTile;
-      activate(openTile);
+      hovered = null;
     }
 
     function onFocus(event: FocusEvent) {
       const tile = (event.target as Element).closest("[data-tile]");
       if (tile && (event.target as Element).matches(":focus-visible")) {
         turnTo(tile);
-        activate(tile);
       }
     }
 
@@ -233,7 +223,6 @@ function useCylinder(favourites: Favourite[]) {
       tile?.setAttribute("data-open", "");
       openTile = tile;
       hovered = tile;
-      activate(tile);
     }
 
     function onClick(event: MouseEvent) {
@@ -266,7 +255,6 @@ function useCylinder(favourites: Favourite[]) {
     element.addEventListener("pointerleave", onPointerLeave, { signal });
     element.addEventListener("wheel", onWheel, { signal, passive: false });
     element.addEventListener("focusin", onFocus, { signal });
-    element.addEventListener("focusout", () => activate(hovered), { signal });
     element.addEventListener("click", onClick, { signal });
     element.addEventListener("dragstart", (event) => event.preventDefault(), { signal });
     document.addEventListener("pointerdown", onDocumentPointerDown, { signal, capture: true });
@@ -291,11 +279,11 @@ function useCylinder(favourites: Favourite[]) {
     };
   }, [favourites, copies]);
 
-  return { stage, copies, ready, active };
+  return { stage, copies, ready };
 }
 
 function Tile({ favourite, repeat }: { favourite: Favourite; repeat: boolean }) {
-  const { title, image, comment, link } = favourite;
+  const { title, image, link } = favourite;
 
   const className = cn(
     "relative block size-full cursor-[inherit] overflow-hidden bg-black ring-1 ring-black/10 dark:ring-white/15 text-left outline-offset-2",
@@ -315,12 +303,7 @@ function Tile({ favourite, repeat }: { favourite: Favourite; repeat: boolean }) 
       />
       <span className="absolute inset-0 flex flex-col gap-1 p-2 text-[0.6875rem] leading-snug text-white opacity-0 transition-opacity duration-500 ease-out group-focus-within:opacity-100 group-hover:opacity-100 group-data-open:opacity-100">
         <span className="font-medium">{title}</span>
-        {comment && <span className="sr-only">{comment}</span>}
-        {link && (
-          <span className="mt-auto underline underline-offset-2">
-            {linkLabel({ link, comment })}
-          </span>
-        )}
+        {link && <span className="mt-auto underline underline-offset-2">{linkLabel(link)}</span>}
       </span>
     </>
   );
@@ -348,50 +331,29 @@ function Tile({ favourite, repeat }: { favourite: Favourite; repeat: boolean }) 
   );
 }
 
-/** The comment on an image, shown under the carousel because the images are small. */
-function Caption({ active }: { active: Favourite | null }) {
-  // Keeps the last comment in place while it fades out.
-  const [comment, setComment] = useState<string | null>(null);
-  if (active?.comment && active.comment !== comment) setComment(active.comment);
-
-  return (
-    <p
-      aria-hidden
-      className={cn(
-        "mx-auto h-10 max-w-md px-5 text-center text-sm leading-5 text-balance transition-opacity duration-500 ease-out",
-        !active?.comment && "opacity-0",
-      )}
-    >
-      {comment}
-    </p>
-  );
-}
-
 /** Images on the outside of a cylinder, which can be flicked, dragged or scrolled round. */
 export function Carousel({ favourites }: { favourites: Favourite[] }) {
-  const { stage, copies, ready, active } = useCylinder(favourites);
+  const { stage, copies, ready } = useCylinder(favourites);
 
   return (
-    <section aria-label="Things I like">
-      <div
-        ref={stage}
-        className={cn(
-          "relative mx-auto h-45 w-full max-w-3xl touch-pan-y overflow-hidden py-5 select-none sm:h-48",
-          "cursor-grab data-dragging:cursor-grabbing",
-          "[mask-image:linear-gradient(to_right,transparent,black_28%,black_72%,transparent)]",
-          "transition-opacity duration-1000",
-          !ready && "opacity-0",
+    <section
+      aria-label="Things I like"
+      ref={stage}
+      className={cn(
+        "relative mx-auto h-45 w-full max-w-3xl touch-pan-y overflow-hidden py-5 select-none sm:h-48",
+        "cursor-grab data-dragging:cursor-grabbing",
+        "[mask-image:linear-gradient(to_right,transparent,black_28%,black_72%,transparent)]",
+        "transition-opacity duration-1000",
+        !ready && "opacity-0",
+      )}
+    >
+      <ul>
+        {Array.from({ length: copies }, (_, copy) =>
+          favourites.map((favourite) => (
+            <Tile key={`${copy}-${favourite.id}`} favourite={favourite} repeat={copy > 0} />
+          )),
         )}
-      >
-        <ul>
-          {Array.from({ length: copies }, (_, copy) =>
-            favourites.map((favourite) => (
-              <Tile key={`${copy}-${favourite.id}`} favourite={favourite} repeat={copy > 0} />
-            )),
-          )}
-        </ul>
-      </div>
-      <Caption active={active} />
+      </ul>
     </section>
   );
 }

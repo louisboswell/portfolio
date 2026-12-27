@@ -63,11 +63,7 @@ function FavouriteTile({ tile }: { tile: Favourite }) {
       >
         <span className="font-medium">{title}</span>
         {comment && <span className="min-h-0 overflow-hidden whitespace-pre-line">{comment}</span>}
-        {link && (
-          <span className="mt-auto underline underline-offset-4">
-            {linkLabel({ link, comment })}
-          </span>
-        )}
+        {link && <span className="mt-auto underline underline-offset-4">{linkLabel(link)}</span>}
       </span>
     </>
   );

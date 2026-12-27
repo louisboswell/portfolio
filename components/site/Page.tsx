@@ -82,7 +82,7 @@ export function Page({
         <div
           className={cn(
             "mx-auto flex max-w-4xl flex-col items-center px-5 pt-12 text-center md:pt-20",
-            feature ? "pb-2" : "pb-12 md:pb-16",
+            feature ? "pb-5 md:pb-7" : "pb-12 md:pb-16",
           )}
         >
           {meta && <div className="mb-8 text-sm">{meta}</div>}
@@ -96,7 +96,13 @@ export function Page({
 
         {artwork && <Artwork image={artwork} />}
 
-        <div className="mx-auto grid max-w-7xl gap-x-8 px-5 pt-12 md:px-8 md:pt-16 lg:grid-cols-[13rem_minmax(0,1fr)_13rem]">
+        <div
+          className={cn(
+            "mx-auto grid max-w-7xl gap-x-8 px-5 md:px-8 lg:grid-cols-[13rem_minmax(0,1fr)_13rem]",
+            // The feature brings some space of its own.
+            feature ? "pt-7 md:pt-11" : "pt-12 md:pt-16",
+          )}
+        >
           <Contents sections={sections} />
           <div className="mx-auto w-full max-w-2xl min-w-0 pt-8 lg:col-start-2 lg:row-start-1 lg:pt-0">
             {children}
