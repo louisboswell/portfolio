@@ -28,6 +28,7 @@ export interface HomePage {
   intro: string | null;
   portrait: SanityImage | null;
   artwork: SanityImage | null;
+  favouritesLayout: "carousel" | "masonry";
   showProjects: boolean;
   projects: {
     _key: string;
@@ -52,7 +53,6 @@ export interface Favourite {
   image: { url: string; width: number; height: number };
   comment: string | null;
   link: string | null;
-  size: "small" | "medium" | "large";
 }
 
 export interface PostSummary {
@@ -85,6 +85,7 @@ export async function getHomePage(): Promise<HomePage> {
       name, tagline, location, intro, seoDescription,
       "portrait": select(defined(portrait.asset) => portrait${IMAGE}, null),
       "artwork": select(showArtwork == true && defined(artwork.asset) => artwork${IMAGE}, null),
+      "favouritesLayout": coalesce(favouritesLayout, "carousel"),
       "showProjects": showProjects == true,
       "projects": select(
         showProjects == true => coalesce(projects[]{_key, name, description, date, link}, []),
@@ -99,9 +100,10 @@ export async function getHomePage(): Promise<HomePage> {
   return page;
 }
 
+/** Ordered by id, which is random, so that similar things do not sit together. */
 export function getFavourites(): Promise<Favourite[]> {
   return client.fetch(
-    `*[_type == "favourite" && defined(image.asset)] | order(_createdAt asc){
+    `*[_type == "favourite" && defined(image.asset)] | order(_id asc){
       "id": _id,
       title,
       "image": image.asset->{
@@ -110,8 +112,7 @@ export function getFavourites(): Promise<Favourite[]> {
         "height": metadata.dimensions.height
       },
       comment,
-      link,
-      "size": coalesce(size, "medium")
+      link
     }`,
   );
 }

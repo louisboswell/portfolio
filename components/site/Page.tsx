@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import ModeToggle from "@/components/ui/homebrew/ThemeToggle";
 import type { Section } from "@/lib/markdown";
 import type { HomePage, SanityImage } from "@/lib/sanity";
+import { cn } from "@/lib/utils";
 
 import { Artwork } from "./Artwork";
 import { Contents } from "./Contents";
@@ -20,6 +21,8 @@ interface PageProps {
   description?: string | null;
   meta?: ReactNode;
   subtitle?: ReactNode;
+  /** Shown directly under the heading. */
+  feature?: ReactNode;
   artwork?: SanityImage | null;
   sections?: Section[];
   children: ReactNode;
@@ -33,6 +36,7 @@ export function Page({
   description,
   meta,
   subtitle,
+  feature,
   artwork,
   sections = [],
   children,
@@ -75,13 +79,20 @@ export function Page({
       </header>
 
       <main>
-        <div className="mx-auto flex max-w-4xl flex-col items-center px-5 pt-12 pb-12 text-center md:pt-20 md:pb-16">
+        <div
+          className={cn(
+            "mx-auto flex max-w-4xl flex-col items-center px-5 pt-12 text-center md:pt-20",
+            feature ? "pb-2" : "pb-12 md:pb-16",
+          )}
+        >
           {meta && <div className="mb-8 text-sm">{meta}</div>}
           <h1 className="text-4xl leading-[1.08] font-medium tracking-[-0.03em] text-balance md:text-6xl">
             {title}
           </h1>
           {subtitle && <div className="mt-6 max-w-2xl text-balance">{subtitle}</div>}
         </div>
+
+        {feature}
 
         {artwork && <Artwork image={artwork} />}
 

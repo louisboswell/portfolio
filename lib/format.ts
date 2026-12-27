@@ -8,3 +8,10 @@ const formatter = new Intl.DateTimeFormat("en-GB", {
 export function formatDate(date: string) {
   return formatter.format(new Date(date));
 }
+
+const REVIEW_SITES = ["letterboxd.com", "goodreads.com"];
+
+export function linkLabel(link: string) {
+  const host = new URL(link).hostname.replace(/^www\./, "");
+  return REVIEW_SITES.includes(host) ? "Go to review" : host;
+}
