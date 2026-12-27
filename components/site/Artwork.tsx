@@ -3,7 +3,20 @@ import Image, { type ImageLoaderProps } from "next/image";
 import type { SanityImage } from "@/lib/sanity";
 
 export function sanityLoader({ src, width, quality }: ImageLoaderProps) {
-  return `${src}?w=${width}&q=${quality ?? 80}&fit=max&auto=format`;
+  const separator = src.includes("?") ? "&" : "?";
+  return `${src}${separator}w=${width}&q=${quality ?? 80}&fit=max&auto=format`;
+}
+
+/** The address of the part of the picture left by the crop set in the Studio. */
+function croppedUrl({ url, width, height, crop }: SanityImage) {
+  if (!crop) return url;
+  const rect = [
+    crop.left * width,
+    crop.top * height,
+    (1 - crop.left - crop.right) * width,
+    (1 - crop.top - crop.bottom) * height,
+  ];
+  return `${url}?rect=${rect.map(Math.round).join(",")}`;
 }
 
 /** The part of the picture to keep in view when it is cropped. */
@@ -39,7 +52,7 @@ export function Portrait({ image, name }: { image: SanityImage; name: string }) 
   return (
     <Image
       loader={sanityLoader}
-      src={image.url}
+      src={croppedUrl(image)}
       alt={image.alt ?? name}
       width={72}
       height={72}

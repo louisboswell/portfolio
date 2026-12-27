@@ -4,7 +4,8 @@ export default function Document() {
   return (
     <Html lang="en-GB" suppressHydrationWarning>
       <Head>
-        <link rel="icon" href="/favicon.ico" sizes="any" />
+        {/* Browsers hold on to favicons, so change the number when the file changes. */}
+        <link rel="icon" href="/favicon.ico?v=3" sizes="any" />
       </Head>
       <body className="antialiased">
         <Main />
