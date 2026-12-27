@@ -3,11 +3,14 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { Portrait } from "@/components/site/Artwork";
+import { ImageCloud } from "@/components/site/ImageCloud";
 import { Markdown } from "@/components/site/Markdown";
 import { Page } from "@/components/site/Page";
 import { PostList } from "@/components/site/PostList";
+import { packCloud, type Cloud } from "@/lib/cloud";
 import type { Section } from "@/lib/markdown";
 import {
+  getFavourites,
   getHomePage,
   getPosts,
   REVALIDATE_SECONDS,
@@ -20,20 +23,27 @@ const LATEST_POSTS = 3;
 interface Props {
   home: HomePage;
   posts: PostSummary[];
+  cloud: Cloud | null;
   sections: Section[];
 }
 
 export const getStaticProps: GetStaticProps<Props> = async () => {
-  const [home, posts] = await Promise.all([getHomePage(), getPosts()]);
+  const [home, posts, favourites] = await Promise.all([
+    getHomePage(),
+    getPosts(),
+    getFavourites(),
+  ]);
+  const cloud = packCloud(favourites);
 
   const sections: Section[] = [];
   if (home.intro) sections.push({ id: "about", title: "About", depth: 0 });
   if (home.projects.length) sections.push({ id: "projects", title: "Projects", depth: 0 });
   if (home.career.length) sections.push({ id: "career", title: "Career", depth: 0 });
   if (posts.length) sections.push({ id: "writing", title: "Writing", depth: 0 });
+  if (cloud) sections.push({ id: "likes", title: "Things I like", depth: 0 });
 
   return {
-    props: { home, posts: posts.slice(0, LATEST_POSTS), sections },
+    props: { home, posts: posts.slice(0, LATEST_POSTS), cloud, sections },
     revalidate: REVALIDATE_SECONDS,
   };
 };
@@ -41,7 +51,7 @@ export const getStaticProps: GetStaticProps<Props> = async () => {
 function HomeSection({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
     <section className="mb-16 last:mb-0">
-      <h2 id={id} className="mb-5 text-2xl font-medium tracking-tight">
+      <h2 id={id} className="mb-6 border-b pb-3 text-2xl font-medium tracking-tight">
         {title}
       </h2>
       {children}
@@ -49,7 +59,7 @@ function HomeSection({ id, title, children }: { id: string; title: string; child
   );
 }
 
-export default function Home({ home, posts, sections }: Props) {
+export default function Home({ home, posts, cloud, sections }: Props) {
   return (
     <Page
       site={home}
@@ -74,9 +84,9 @@ export default function Home({ home, posts, sections }: Props) {
 
       {home.projects.length > 0 && (
         <HomeSection id="projects" title="Projects">
-          <ul className="divide-y border-y">
+          <ul className="flex flex-col gap-6">
             {home.projects.map((project) => (
-              <li key={project._key} className="py-5">
+              <li key={project._key}>
                 <div className="flex items-baseline justify-between gap-6">
                   <h3 className="font-medium">
                     {project.link ? (
@@ -103,9 +113,9 @@ export default function Home({ home, posts, sections }: Props) {
 
       {home.career.length > 0 && (
         <HomeSection id="career" title="Career">
-          <ul className="divide-y border-y">
+          <ul className="flex flex-col gap-6">
             {home.career.map((entry) => (
-              <li key={entry._key} className="flex items-baseline justify-between gap-6 py-5">
+              <li key={entry._key} className="flex items-baseline justify-between gap-6">
                 <div>
                   <h3 className="font-medium">{entry.role}</h3>
                   <p className="text-muted-foreground">{entry.organisation}</p>
@@ -120,9 +130,15 @@ export default function Home({ home, posts, sections }: Props) {
       {posts.length > 0 && (
         <HomeSection id="writing" title="Writing">
           <PostList posts={posts} />
-          <Link href="/blog" className="mt-5 inline-block underline underline-offset-4">
+          <Link href="/blog" className="mt-8 inline-block underline underline-offset-4">
             All posts
           </Link>
+        </HomeSection>
+      )}
+
+      {cloud && (
+        <HomeSection id="likes" title="Things I like">
+          <ImageCloud cloud={cloud} />
         </HomeSection>
       )}
     </Page>

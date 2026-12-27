@@ -2,7 +2,7 @@ import Image, { type ImageLoaderProps } from "next/image";
 
 import type { SanityImage } from "@/lib/sanity";
 
-function sanityLoader({ src, width, quality }: ImageLoaderProps) {
+export function sanityLoader({ src, width, quality }: ImageLoaderProps) {
   return `${src}?w=${width}&q=${quality ?? 80}&fit=max&auto=format`;
 }
 
@@ -13,21 +13,21 @@ function focus({ hotspot }: SanityImage) {
 
 export function Artwork({ image }: { image: SanityImage }) {
   return (
-    <figure className="mx-auto w-full max-w-7xl px-5 md:px-8">
-      <div className="relative aspect-[4/5] overflow-hidden bg-muted sm:aspect-video">
+    <figure className="mx-auto w-full max-w-md px-5 sm:px-0">
+      <div className="relative aspect-[3/2] overflow-hidden bg-muted">
         <Image
           loader={sanityLoader}
           src={image.url}
           alt={image.alt ?? ""}
           fill
           priority
-          sizes="(min-width: 80rem) 76rem, 100vw"
+          sizes="(min-width: 40rem) 28rem, 100vw"
           className="object-cover"
           style={{ objectPosition: focus(image) }}
         />
       </div>
       {image.caption && (
-        <figcaption className="mt-3 text-sm text-muted-foreground">
+        <figcaption className="mt-3 text-center text-sm text-muted-foreground">
           {image.caption}
         </figcaption>
       )}

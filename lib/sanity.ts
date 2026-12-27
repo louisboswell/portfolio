@@ -46,6 +46,15 @@ export interface HomePage {
   seoDescription: string | null;
 }
 
+export interface Favourite {
+  id: string;
+  title: string;
+  image: { url: string; width: number; height: number };
+  comment: string | null;
+  link: string | null;
+  size: "small" | "medium" | "large";
+}
+
 export interface PostSummary {
   title: string;
   slug: string;
@@ -88,6 +97,23 @@ export async function getHomePage(): Promise<HomePage> {
   // Throwing keeps the last good version of the page online.
   if (!page) throw new Error("The home page document is missing in Sanity");
   return page;
+}
+
+export function getFavourites(): Promise<Favourite[]> {
+  return client.fetch(
+    `*[_type == "favourite" && defined(image.asset)] | order(_createdAt asc){
+      "id": _id,
+      title,
+      "image": image.asset->{
+        url,
+        "width": metadata.dimensions.width,
+        "height": metadata.dimensions.height
+      },
+      comment,
+      link,
+      "size": coalesce(size, "medium")
+    }`,
+  );
 }
 
 export function getPosts(): Promise<PostSummary[]> {

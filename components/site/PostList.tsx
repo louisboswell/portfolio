@@ -9,10 +9,10 @@ export function PostList({ posts }: { posts: PostSummary[] }) {
   }
 
   return (
-    <ul className="divide-y border-y">
+    <ul className="flex flex-col gap-8">
       {posts.map((post) => (
         <li key={post.slug}>
-          <Link href={`/blog/${post.slug}`} className="group block py-6">
+          <Link href={`/blog/${post.slug}`} className="group block">
             <time dateTime={post.publishedAt} className="text-sm text-muted-foreground">
               {formatDate(post.publishedAt)}
             </time>
