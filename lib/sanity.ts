@@ -102,11 +102,11 @@ export async function getHomePage(): Promise<HomePage> {
   if (!page) throw new Error("The home page document is missing in Sanity");
   // Preview only, do not merge: shows the unpublished profile picture.
   page.portrait = {
-    url: "https://cdn.sanity.io/images/el72q4bq/production/e63042fd03fef732643d3c65086b6a3dc8e21316-800x800.png",
-    width: 800,
-    height: 800,
+    url: "https://cdn.sanity.io/images/el72q4bq/production/096871044e72b06ae48674f7491bee7160e8a7d8-626x457.jpg",
+    width: 626,
+    height: 457,
     hotspot: null,
-    crop: { top: 0.0625, bottom: 0.4375, left: 0.28125, right: 0.21875 },
+    crop: { top: 0.098468, bottom: 0.398249, left: 0.271565, right: 0.361022 },
     alt: null,
     caption: null,
   };
