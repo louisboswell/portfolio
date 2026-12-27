@@ -37,10 +37,10 @@ export const getStaticProps: GetStaticProps<Props> = async () => {
 
   const sections: Section[] = [];
   if (home.intro) sections.push({ id: "about", title: "About", depth: 0 });
-  if (home.projects.length) sections.push({ id: "projects", title: "Projects", depth: 0 });
   if (home.career.length) sections.push({ id: "career", title: "Career", depth: 0 });
-  if (posts.length) sections.push({ id: "writing", title: "Writing", depth: 0 });
+  if (home.projects.length) sections.push({ id: "projects", title: "Projects", depth: 0 });
   if (cloud) sections.push({ id: "likes", title: "Things I like", depth: 0 });
+  if (posts.length) sections.push({ id: "blog", title: "Blog", depth: 0 });
 
   return {
     props: { home, posts: posts.slice(0, LATEST_POSTS), cloud, sections },
@@ -82,6 +82,22 @@ export default function Home({ home, posts, cloud, sections }: Props) {
         </HomeSection>
       )}
 
+      {home.career.length > 0 && (
+        <HomeSection id="career" title="Career">
+          <ul className="flex flex-col gap-6">
+            {home.career.map((entry) => (
+              <li key={entry._key} className="flex items-baseline justify-between gap-6">
+                <div>
+                  <h3 className="font-medium">{entry.role}</h3>
+                  <p className="text-muted-foreground">{entry.organisation}</p>
+                </div>
+                <p className="shrink-0 text-sm text-muted-foreground">{entry.period}</p>
+              </li>
+            ))}
+          </ul>
+        </HomeSection>
+      )}
+
       {home.projects.length > 0 && (
         <HomeSection id="projects" title="Projects">
           <ul className="flex flex-col gap-6">
@@ -111,34 +127,18 @@ export default function Home({ home, posts, cloud, sections }: Props) {
         </HomeSection>
       )}
 
-      {home.career.length > 0 && (
-        <HomeSection id="career" title="Career">
-          <ul className="flex flex-col gap-6">
-            {home.career.map((entry) => (
-              <li key={entry._key} className="flex items-baseline justify-between gap-6">
-                <div>
-                  <h3 className="font-medium">{entry.role}</h3>
-                  <p className="text-muted-foreground">{entry.organisation}</p>
-                </div>
-                <p className="shrink-0 text-sm text-muted-foreground">{entry.period}</p>
-              </li>
-            ))}
-          </ul>
+      {cloud && (
+        <HomeSection id="likes" title="Things I like">
+          <ImageCloud cloud={cloud} />
         </HomeSection>
       )}
 
       {posts.length > 0 && (
-        <HomeSection id="writing" title="Writing">
+        <HomeSection id="blog" title="Blog">
           <PostList posts={posts} />
           <Link href="/blog" className="mt-8 inline-block underline underline-offset-4">
             All posts
           </Link>
-        </HomeSection>
-      )}
-
-      {cloud && (
-        <HomeSection id="likes" title="Things I like">
-          <ImageCloud cloud={cloud} />
         </HomeSection>
       )}
     </Page>

@@ -84,7 +84,7 @@ export async function getHomePage(): Promise<HomePage> {
     `*[_id == "homePage"][0]{
       name, tagline, location, intro, seoDescription,
       "portrait": select(defined(portrait.asset) => portrait${IMAGE}, null),
-      "artwork": select(defined(artwork.asset) => artwork${IMAGE}, null),
+      "artwork": select(showArtwork == true && defined(artwork.asset) => artwork${IMAGE}, null),
       "showProjects": showProjects == true,
       "projects": select(
         showProjects == true => coalesce(projects[]{_key, name, description, date, link}, []),

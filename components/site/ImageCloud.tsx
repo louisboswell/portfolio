@@ -6,13 +6,21 @@ import { cn } from "@/lib/utils";
 
 import { sanityLoader } from "./Artwork";
 
-/** Keeps the comment inside the page, whichever side of the cloud its tile is on. */
-function commentPosition({ x, y, width, height }: Tile["box"]) {
-  const centre = x + width / 2;
-  return cn(
-    y + height / 2 < 50 ? "top-full mt-2" : "bottom-full mb-2",
-    centre < 34 ? "left-0" : centre > 66 ? "right-0" : "left-1/2 -translate-x-1/2",
-  );
+/**
+ * An open tile grows to at least this wide so its comment can be read. Each side
+ * grows in proportion to the room it has, which keeps the tile inside the cloud.
+ */
+const OPEN_WIDTH = "14rem";
+
+function openStyle({ x, y, width, height }: Tile["box"]): CSSProperties {
+  const across = width < 100 ? (x / (100 - width)) * 100 : 50;
+  const down = height < 100 ? (y / (100 - height)) * 100 : 50;
+  return {
+    width: `max(100%, ${OPEN_WIDTH})`,
+    left: `${across}%`,
+    top: `${down}%`,
+    transform: `translate(${-across}%, ${-down}%)`,
+  };
 }
 
 function CloudTile({
@@ -33,7 +41,11 @@ function CloudTile({
   const shared = {
     "aria-label": title,
     "aria-describedby": open ? commentId : undefined,
-    className: "block size-full cursor-pointer",
+    className: "absolute block cursor-pointer overflow-hidden bg-black text-left",
+    style: {
+      aspectRatio: image.width / image.height,
+      ...(open ? openStyle(box) : { inset: 0 }),
+    },
     onFocus: (event: React.FocusEvent) => {
       if (event.currentTarget.matches(":focus-visible")) onOpen();
     },
@@ -47,15 +59,32 @@ function CloudTile({
       onOpen();
     },
   };
-  const picture = (
-    <Image
-      loader={sanityLoader}
-      src={image.url}
-      alt=""
-      fill
-      sizes={`(min-width: 42rem) ${Math.ceil(box.width * 0.42)}rem, ${Math.ceil(box.width)}vw`}
-      className="object-cover"
-    />
+  const content = (
+    <>
+      <Image
+        loader={sanityLoader}
+        src={image.url}
+        alt=""
+        fill
+        sizes={`max(${OPEN_WIDTH}, ${Math.ceil(box.width * 0.42)}rem)`}
+        className={cn("object-cover transition-opacity", open && "opacity-15")}
+      />
+      {open && (
+        <span id={commentId} className="absolute inset-0 flex flex-col gap-1.5 p-4 text-white">
+          <span className="leading-snug font-medium">{title}</span>
+          {comment && (
+            <span className="min-h-0 overflow-hidden text-sm leading-snug whitespace-pre-line">
+              {comment}
+            </span>
+          )}
+          {link && (
+            <span className="mt-auto pt-1 text-sm underline underline-offset-4">
+              {new URL(link).hostname.replace(/^www\./, "")}
+            </span>
+          )}
+        </span>
+      )}
+    </>
   );
 
   return (
@@ -72,40 +101,12 @@ function CloudTile({
     >
       {link ? (
         <a href={link} target="_blank" rel="noopener noreferrer" {...shared}>
-          {picture}
+          {content}
         </a>
       ) : (
         <button type="button" {...shared}>
-          {picture}
+          {content}
         </button>
-      )}
-
-      {open && (
-        <div
-          id={commentId}
-          role="tooltip"
-          className={cn(
-            "pointer-events-none absolute w-64 border bg-background p-4 text-sm shadow-lg",
-            commentPosition(box),
-          )}
-        >
-          <p className="font-medium">{title}</p>
-          {comment && <p className="mt-1 whitespace-pre-line">{comment}</p>}
-          {link && (
-            <a
-              href={link}
-              target="_blank"
-              rel="noopener noreferrer"
-              tabIndex={-1}
-              // Keeps the tile focused, so the comment stays until the link opens.
-              onPointerDown={(event) => event.preventDefault()}
-              onMouseDown={(event) => event.preventDefault()}
-              className="mt-2 inline-block text-muted-foreground underline underline-offset-4 [@media(hover:none)]:pointer-events-auto"
-            >
-              {new URL(link).hostname.replace(/^www\./, "")}
-            </a>
-          )}
-        </div>
       )}
     </li>
   );
