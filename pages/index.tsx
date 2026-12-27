@@ -3,17 +3,17 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { Portrait } from "@/components/site/Artwork";
-import { ImageCloud } from "@/components/site/ImageCloud";
+import { Favourites } from "@/components/site/Favourites";
 import { Markdown } from "@/components/site/Markdown";
 import { Page } from "@/components/site/Page";
 import { PostList } from "@/components/site/PostList";
-import { packCloud, type Cloud } from "@/lib/cloud";
 import type { Section } from "@/lib/markdown";
 import {
   getFavourites,
   getHomePage,
   getPosts,
   REVALIDATE_SECONDS,
+  type Favourite,
   type HomePage,
   type PostSummary,
 } from "@/lib/sanity";
@@ -23,27 +23,22 @@ const LATEST_POSTS = 3;
 interface Props {
   home: HomePage;
   posts: PostSummary[];
-  cloud: Cloud | null;
+  favourites: Favourite[];
   sections: Section[];
 }
 
 export const getStaticProps: GetStaticProps<Props> = async () => {
-  const [home, posts, favourites] = await Promise.all([
-    getHomePage(),
-    getPosts(),
-    getFavourites(),
-  ]);
-  const cloud = packCloud(favourites);
+  const [home, posts, favourites] = await Promise.all([getHomePage(), getPosts(), getFavourites()]);
 
   const sections: Section[] = [];
   if (home.intro) sections.push({ id: "about", title: "About", depth: 0 });
   if (home.career.length) sections.push({ id: "career", title: "Career", depth: 0 });
   if (home.projects.length) sections.push({ id: "projects", title: "Projects", depth: 0 });
-  if (cloud) sections.push({ id: "likes", title: "Things I like", depth: 0 });
+  if (favourites.length) sections.push({ id: "likes", title: "Things I like", depth: 0 });
   if (posts.length) sections.push({ id: "blog", title: "Blog", depth: 0 });
 
   return {
-    props: { home, posts: posts.slice(0, LATEST_POSTS), cloud, sections },
+    props: { home, posts: posts.slice(0, LATEST_POSTS), favourites, sections },
     revalidate: REVALIDATE_SECONDS,
   };
 };
@@ -59,7 +54,7 @@ function HomeSection({ id, title, children }: { id: string; title: string; child
   );
 }
 
-export default function Home({ home, posts, cloud, sections }: Props) {
+export default function Home({ home, posts, favourites, sections }: Props) {
   return (
     <Page
       site={home}
@@ -127,9 +122,9 @@ export default function Home({ home, posts, cloud, sections }: Props) {
         </HomeSection>
       )}
 
-      {cloud && (
+      {favourites.length > 0 && (
         <HomeSection id="likes" title="Things I like">
-          <ImageCloud cloud={cloud} />
+          <Favourites favourites={favourites} />
         </HomeSection>
       )}
 

@@ -52,7 +52,6 @@ export interface Favourite {
   image: { url: string; width: number; height: number };
   comment: string | null;
   link: string | null;
-  size: "small" | "medium" | "large";
 }
 
 export interface PostSummary {
@@ -110,8 +109,7 @@ export function getFavourites(): Promise<Favourite[]> {
         "height": metadata.dimensions.height
       },
       comment,
-      link,
-      "size": coalesce(size, "medium")
+      link
     }`,
   );
 }
