@@ -17,6 +17,8 @@ export interface SanityImage {
   width: number;
   height: number;
   hotspot: { x: number; y: number } | null;
+  /** The share trimmed from each side in the Studio. */
+  crop: { top: number; bottom: number; left: number; right: number } | null;
   alt: string | null;
   caption: string | null;
 }
@@ -72,6 +74,7 @@ const IMAGE = `{
   "width": asset->metadata.dimensions.width,
   "height": asset->metadata.dimensions.height,
   "hotspot": select(defined(hotspot) => hotspot{x, y}, null),
+  "crop": select(defined(crop) => crop{top, bottom, left, right}, null),
   "alt": alt,
   "caption": caption
 }`;
